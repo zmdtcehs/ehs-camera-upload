@@ -1,0 +1,104 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EHS Live Photo</title>
+  <style>
+    body { font-family: Arial; max-width: 500px; margin: auto; padding: 20px; }
+    input, select, button { width: 100%; padding: 14px; margin: 8px 0; box-sizing: border-box; }
+    button { background: #1769aa; color: white; border: 0; border-radius: 5px; }
+    #status { margin-top: 15px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>EHS Live Photo Submission</h2>
+
+  <label>Project</label>
+  <input id="project" required>
+
+  <label>Staff name</label>
+  <input id="staff" required>
+
+  <label>Photo type</label>
+  <select id="photoType">
+    <option value="TBT">TBT Photo</option>
+    <option value="Training">Training Photo</option>
+  </select>
+
+  <label>Take live photo</label>
+  <input id="photo" type="file" accept="image/*" capture="environment" required>
+
+  <button id="submitBtn" onclick="submitPhoto()">
+    Take and Submit Photo
+  </button>
+
+  <p id="status"></p>
+
+<script>
+const API_URL =
+  "https://script.google.com/macros/s/AKfycbyz8CJdb_Uc0seyEfCe8xonsOcbrWnGSBm2J3NcWOw01h2Jzda2ReLzzxtyd01oLsOe/exec";
+
+const params = new URLSearchParams(location.search);
+const type = params.get("type");
+
+if (type === "tbt") photoType.value = "TBT";
+if (type === "training") photoType.value = "Training";
+
+function submitPhoto() {
+  const project = document.getElementById("project").value.trim();
+  const staff = document.getElementById("staff").value.trim();
+  const file = document.getElementById("photo").files[0];
+  const status = document.getElementById("status");
+  const button = document.getElementById("submitBtn");
+
+  if (!project || !staff || !file) {
+    status.textContent = "Enter all details and take a photo first.";
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Getting location...";
+
+  navigator.geolocation.getCurrentPosition(position => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const base64 = reader.result.split(",")[1];
+
+      status.textContent = "Submitting photo...";
+
+      fetch(API_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          project: project,
+          staffName: staff,
+          photoType: document.getElementById("photoType").value,
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          fileName: Date.now() + ".jpg",
+          mimeType: file.type,
+          base64: base64
+        })
+      })
+      .then(() => {
+        status.textContent = "Photo submitted successfully.";
+        button.disabled = false;
+      })
+      .catch(() => {
+        status.textContent = "Submission failed. Please try again.";
+        button.disabled = false;
+      });
+    };
+
+    reader.readAsDataURL(file);
+  }, () => {
+    status.textContent = "Location permission is required.";
+    button.disabled = false;
+  });
+}
+</script>
+</body>
+</html>
