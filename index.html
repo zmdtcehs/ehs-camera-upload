@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EHS Photo Submission</title>
+  <title>EHS Live Photo Submission</title>
 
   <style>
     body {
@@ -17,31 +17,56 @@
     h2 {
       text-align: center;
       color: #1769aa;
+      margin-bottom: 30px;
     }
 
-    input, select, button {
+    label {
+      display: block;
+      font-weight: bold;
+      margin-top: 18px;
+    }
+
+    input {
       width: 100%;
-      padding: 13px;
+      padding: 14px;
       margin: 10px 0;
       box-sizing: border-box;
-      border-radius: 6px;
-    }
-
-    input, select {
       border: 1px solid #ccc;
       background: white;
+      border-radius: 6px;
+      font-size: 16px;
     }
 
     button {
+      width: 100%;
+      padding: 15px;
+      margin: 10px 0;
+      box-sizing: border-box;
+      border-radius: 6px;
+      border: none;
       background: #1769aa;
       color: white;
-      border: none;
       font-size: 16px;
       font-weight: bold;
+      cursor: pointer;
     }
 
     button:disabled {
       background: #888;
+    }
+
+    .gallery-btn {
+      background: #168653;
+    }
+
+    #preview {
+      display: none;
+      width: 100%;
+      max-height: 350px;
+      object-fit: contain;
+      margin-top: 15px;
+      border-radius: 8px;
+      background: #eee;
     }
 
     #status {
@@ -54,48 +79,114 @@
 
 <body>
 
-  <h2>EHS Photo Submission</h2>
+  <h2>EHS Live Photo Submission</h2>
 
   <label>Project Name</label>
-  <input id="project" placeholder="Enter project name" required>
+  <input id="project" placeholder="Enter project name">
 
   <label>Staff Name</label>
-  <input id="staffName" placeholder="Enter staff name" required>
+  <input id="staffName" placeholder="Enter staff name">
 
-  <label>Photo Type</label>
-  <select id="photoType">
-    <option value="TBT">TBT Photo</option>
-    <option value="Training">Training Photo</option>
-  </select>
+  <label>Select Photo</label>
 
-  <label>Take Photo</label>
-  <input id="photo" type="file"
-         accept="image/*"
-         capture="environment"
-         required>
+  <!-- Capture directly from camera -->
+  <input
+    id="cameraInput"
+    type="file"
+    accept="image/*"
+    capture="environment"
+    hidden
+    onchange="selectPhoto(this)"
+  >
 
+  <!-- Select existing photo from gallery -->
+  <input
+    id="galleryInput"
+    type="file"
+    accept="image/*"
+    hidden
+    onchange="selectPhoto(this)"
+  >
+
+  <button type="button" onclick="openCamera()">
+    📷 Capture Image
+  </button>
+
+  <button type="button" class="gallery-btn"
+    onclick="openGallery()">
+    🖼 Upload from Gallery
+  </button>
+
+  <!-- Photo preview -->
+  <img id="preview" alt="Selected photo preview">
+
+  <p id="photoName"></p>
+
+  <!-- Separate submit button -->
   <button id="submitBtn" onclick="submitPhoto()">
-    Take and Submit Photo
+    Submit Photo
   </button>
 
   <p id="status"></p>
 
+
 <script>
 
-// STEP 1: Paste your Apps Script Web App URL here
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyz8CJdb_Uc0seyEfCe8xonsOcbrWnGSBm2J3NcWOw01h2Jzda2ReLzzxtyd01oLsOe/exec';
+const SCRIPT_URL =
+'https://script.google.com/macros/s/AKfycbyz8CJdb_Uc0seyEfCe8xonsOcbrWnGSBm2J3NcWOw01h2Jzda2ReLzzxtyd01oLsOe/exec';
+
+let selectedFile = null;
+let previewURL = null;
 
 
-// Read preset photo type
-const params = new URLSearchParams(window.location.search);
-const presetType = params.get('type');
-
-if (presetType === 'tbt') {
-  document.getElementById('photoType').value = 'TBT';
+// Open mobile camera
+function openCamera() {
+  document.getElementById('cameraInput').click();
 }
 
-if (presetType === 'training') {
-  document.getElementById('photoType').value = 'Training';
+
+// Open phone gallery
+function openGallery() {
+  document.getElementById('galleryInput').click();
+}
+
+
+// Select and preview photograph
+function selectPhoto(input) {
+
+  const file = input.files[0];
+
+  if (!file) return;
+
+  if (file.size > 20 * 1024 * 1024) {
+    document.getElementById('status').textContent =
+      'Photo is too large. Please select a photo below 20 MB.';
+    input.value = '';
+    return;
+  }
+
+  selectedFile = file;
+
+  if (previewURL) {
+    URL.revokeObjectURL(previewURL);
+  }
+
+  previewURL = URL.createObjectURL(file);
+
+  const preview = document.getElementById('preview');
+
+  preview.src = previewURL;
+  preview.style.display = 'block';
+
+  document.getElementById('photoName').textContent =
+    'Selected: ' + file.name;
+
+  document.getElementById('status').textContent =
+    'Photo ready. Click Submit Photo.';
+
+  // Allow selecting the same photo again
+  document.getElementById('cameraInput').value = '';
+  document.getElementById('galleryInput').value = '';
 }
 
 
@@ -135,7 +226,7 @@ function compressPhoto(file) {
         );
 
         resolve(
-          canvas.toDataURL('image/jpeg', 0.40).split(',')[1]
+          canvas.toDataURL('image/jpeg', 0.45).split(',')[1]
         );
       };
 
@@ -144,6 +235,7 @@ function compressPhoto(file) {
     };
 
     reader.onerror = reject;
+
     reader.readAsDataURL(file);
 
   });
@@ -153,25 +245,32 @@ function compressPhoto(file) {
 // Submit photograph
 async function submitPhoto() {
 
-  const file = document.getElementById('photo').files[0];
+  const project =
+    document.getElementById('project').value.trim();
 
-  const project = document.getElementById('project').value.trim();
+  const staffName =
+    document.getElementById('staffName').value.trim();
 
-  const staffName = document.getElementById('staffName').value.trim();
+  const status =
+    document.getElementById('status');
 
-  const photoType = document.getElementById('photoType').value;
+  const button =
+    document.getElementById('submitBtn');
 
-  const status = document.getElementById('status');
-
-  const button = document.getElementById('submitBtn');
-
-  if (!file || !project || !staffName) {
-    status.textContent = 'Please complete all fields.';
+  if (!project || !staffName || !selectedFile) {
+    status.textContent =
+      'Please enter Project Name, Staff Name and select a photo.';
     return;
   }
 
-  if (!SCRIPT_URL.includes('/exec')) {
-    status.textContent = 'https://script.google.com/macros/s/AKfycbyz8CJdb_Uc0seyEfCe8xonsOcbrWnGSBm2J3NcWOw01h2Jzda2ReLzzxtyd01oLsOe/exec';
+  if (!navigator.onLine) {
+    status.textContent =
+      'No internet connection. Your selected photo is still available. Please submit when network returns.';
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    status.textContent = 'Location is not supported on this device.';
     return;
   }
 
@@ -185,40 +284,65 @@ async function submitPhoto() {
 
       try {
 
-        status.textContent = 'Preparing photograph...';
+        status.textContent = 'Compressing photograph...';
 
-        const base64 = await compressPhoto(file);
+        const base64 = await compressPhoto(selectedFile);
 
         const data = {
+
           base64: base64,
+
           mimeType: 'image/jpeg',
-          fileName: Date.now() + '_' + file.name + '.jpg',
+
+          fileName:
+            Date.now() + '_EHS_Photo.jpg',
+
           project: project,
+
           staffName: staffName,
-          photoType: photoType,
+
+          // Keep TBT fixed for existing Apps Script compatibility
+          photoType: 'TBT',
+
           latitude: position.coords.latitude,
+
           longitude: position.coords.longitude
+
         };
 
         status.textContent = 'Submitting photograph...';
 
         await fetch(SCRIPT_URL, {
+
           method: 'POST',
+
           mode: 'no-cors',
+
           headers: {
             'Content-Type': 'text/plain;charset=utf-8'
           },
+
           body: JSON.stringify(data)
+
         });
 
         status.textContent =
-          'Request sent. Please verify your Google Sheet.';
+          'Upload request sent. Please verify Google Sheets.';
 
-        document.getElementById('photo').value = '';
+        selectedFile = null;
+
+        document.getElementById('preview').style.display = 'none';
+
+        document.getElementById('photoName').textContent = '';
+
+        document.getElementById('cameraInput').value = '';
+
+        document.getElementById('galleryInput').value = '';
 
       } catch (error) {
 
-        status.textContent = 'Upload error: ' + error.message;
+        status.textContent =
+          'Upload error: ' + error.message;
 
       } finally {
 
@@ -243,6 +367,7 @@ async function submitPhoto() {
     }
 
   );
+
 }
 
 </script>
