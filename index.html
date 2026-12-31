@@ -82,7 +82,9 @@
   <h2>EHS Live Photo Submission</h2>
 
   <label>Project Name</label>
-  <input id="project" placeholder="Enter project name">
+<select id="project" required>
+  <option value="">Loading active projects...</option>
+</select>
 
   <label>Staff Name</label>
   <input id="staffName" placeholder="Enter staff name">
@@ -369,7 +371,54 @@ async function submitPhoto() {
   );
 
 }
+// Load active projects from Google Sheets
+function loadActiveProjects() {
 
+  const projectSelect = document.getElementById('project');
+
+  projectSelect.innerHTML =
+    '<option value="">Loading active projects...</option>';
+
+  window.ehsProjectsCallback = function(data) {
+
+    projectSelect.innerHTML =
+      '<option value="">Select Project Name</option>';
+
+    if (data.success && data.projects.length > 0) {
+
+      data.projects.forEach(function(project) {
+
+        const option = document.createElement('option');
+        option.value = project;
+        option.textContent = project;
+
+        projectSelect.appendChild(option);
+
+      });
+
+    } else {
+
+      projectSelect.innerHTML =
+        '<option value="">No active projects found</option>';
+
+    }
+  };
+
+  const script = document.createElement('script');
+
+  script.src = SCRIPT_URL +
+    '?action=projects&callback=ehsProjectsCallback&_=' + Date.now();
+
+  script.onerror = function() {
+    projectSelect.innerHTML =
+      '<option value="">Unable to load projects. Refresh page.</option>';
+  };
+
+  document.body.appendChild(script);
+}
+
+// Load when portal opens
+window.addEventListener('load', loadActiveProjects);
 </script>
 
 </body>
