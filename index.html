@@ -88,6 +88,17 @@
   padding: 0 !important;
   margin: 0 !important;
 }
+    /* Hide camera and gallery file input boxes */
+#cameraInput,
+#galleryInput {
+  display: none !important;
+  visibility: hidden !important;
+  width: 0 !important;
+  height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  position: absolute !important;
+}
   </style>
 </head>
 
@@ -106,23 +117,24 @@
   <label>Select Photo</label>
 
   <!-- Capture directly from camera -->
-  <input
-    id="cameraInput"
-    type="file"
-    accept="image/*"
-    capture="environment"
-    hidden
-    onchange="selectPhoto(this)"
-  >
+  <!-- Camera input - permanently hidden -->
+<input
+  type="file"
+  id="cameraInput"
+  accept="image/*"
+  capture="environment"
+  style="display:none !important;"
+  onchange="selectPhoto(this)"
+>
 
-  <!-- Select existing photo from gallery -->
-  <input
-    id="galleryInput"
-    type="file"
-    accept="image/*"
-    hidden
-    onchange="selectPhoto(this)"
-  >
+<!-- Gallery input - permanently hidden -->
+<input
+  type="file"
+  id="galleryInput"
+  accept="image/*"
+  style="display:none !important;"
+  onchange="selectPhoto(this)"
+>
 
   <button type="button" onclick="openCamera()">
     📷 Capture Image
