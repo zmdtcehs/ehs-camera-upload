@@ -114,7 +114,7 @@ function compressPhoto(file) {
 
         const canvas = document.createElement('canvas');
 
-        const maxSize = 1600;
+        const maxSize = 900;
 
         let width = img.width;
         let height = img.height;
@@ -135,7 +135,7 @@ function compressPhoto(file) {
         );
 
         resolve(
-          canvas.toDataURL('image/jpeg', 0.75).split(',')[1]
+          canvas.toDataURL('image/jpeg', 0.65).split(',')[1]
         );
       };
 
