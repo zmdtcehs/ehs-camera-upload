@@ -1,33 +1,78 @@
-<!doctype html>
+<!DOCTYPE html>
 <html>
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EHS Live Photo</title>
+  <title>EHS Photo Submission</title>
+
   <style>
-    body { font-family: Arial; max-width: 500px; margin: auto; padding: 20px; }
-    input, select, button { width: 100%; padding: 14px; margin: 8px 0; box-sizing: border-box; }
-    button { background: #1769aa; color: white; border: 0; border-radius: 5px; }
-    #status { margin-top: 15px; font-weight: bold; }
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      max-width: 500px;
+      margin: auto;
+      background: #f5f7fa;
+    }
+
+    h2 {
+      text-align: center;
+      color: #1769aa;
+    }
+
+    input, select, button {
+      width: 100%;
+      padding: 13px;
+      margin: 10px 0;
+      box-sizing: border-box;
+      border-radius: 6px;
+    }
+
+    input, select {
+      border: 1px solid #ccc;
+      background: white;
+    }
+
+    button {
+      background: #1769aa;
+      color: white;
+      border: none;
+      font-size: 16px;
+      font-weight: bold;
+    }
+
+    button:disabled {
+      background: #888;
+    }
+
+    #status {
+      text-align: center;
+      font-weight: bold;
+      margin-top: 20px;
+    }
   </style>
 </head>
+
 <body>
-  <h2>EHS Live Photo Submission</h2>
 
-  <label>Project</label>
-  <input id="project" required>
+  <h2>EHS Photo Submission</h2>
 
-  <label>Staff name</label>
-  <input id="staff" required>
+  <label>Project Name</label>
+  <input id="project" placeholder="Enter project name" required>
 
-  <label>Photo type</label>
+  <label>Staff Name</label>
+  <input id="staffName" placeholder="Enter staff name" required>
+
+  <label>Photo Type</label>
   <select id="photoType">
     <option value="TBT">TBT Photo</option>
     <option value="Training">Training Photo</option>
   </select>
 
-  <label>Take live photo</label>
-  <input id="photo" type="file" accept="image/*" capture="environment" required>
+  <label>Take Photo</label>
+  <input id="photo" type="file"
+         accept="image/*"
+         capture="environment"
+         required>
 
   <button id="submitBtn" onclick="submitPhoto()">
     Take and Submit Photo
@@ -36,69 +81,171 @@
   <p id="status"></p>
 
 <script>
-const API_URL =
-  "https://script.google.com/macros/s/AKfycbyz8CJdb_Uc0seyEfCe8xonsOcbrWnGSBm2J3NcWOw01h2Jzda2ReLzzxtyd01oLsOe/exec";
 
-const params = new URLSearchParams(location.search);
-const type = params.get("type");
+// STEP 1: Paste your Apps Script Web App URL here
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyz8CJdb_Uc0seyEfCe8xonsOcbrWnGSBm2J3NcWOw01h2Jzda2ReLzzxtyd01oLsOe/exec';
 
-if (type === "tbt") photoType.value = "TBT";
-if (type === "training") photoType.value = "Training";
 
-function submitPhoto() {
-  const project = document.getElementById("project").value.trim();
-  const staff = document.getElementById("staff").value.trim();
-  const file = document.getElementById("photo").files[0];
-  const status = document.getElementById("status");
-  const button = document.getElementById("submitBtn");
+// Read preset photo type
+const params = new URLSearchParams(window.location.search);
+const presetType = params.get('type');
 
-  if (!project || !staff || !file) {
-    status.textContent = "Enter all details and take a photo first.";
+if (presetType === 'tbt') {
+  document.getElementById('photoType').value = 'TBT';
+}
+
+if (presetType === 'training') {
+  document.getElementById('photoType').value = 'Training';
+}
+
+
+// Compress photograph
+function compressPhoto(file) {
+
+  return new Promise((resolve, reject) => {
+
+    const reader = new FileReader();
+
+    reader.onload = event => {
+
+      const img = new Image();
+
+      img.onload = () => {
+
+        const canvas = document.createElement('canvas');
+
+        const maxSize = 1600;
+
+        let width = img.width;
+        let height = img.height;
+
+        if (width > height && width > maxSize) {
+          height = height * maxSize / width;
+          width = maxSize;
+        } else if (height > maxSize) {
+          width = width * maxSize / height;
+          height = maxSize;
+        }
+
+        canvas.width = Math.round(width);
+        canvas.height = Math.round(height);
+
+        canvas.getContext('2d').drawImage(
+          img, 0, 0, canvas.width, canvas.height
+        );
+
+        resolve(
+          canvas.toDataURL('image/jpeg', 0.75).split(',')[1]
+        );
+      };
+
+      img.onerror = reject;
+      img.src = event.target.result;
+    };
+
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+
+  });
+}
+
+
+// Submit photograph
+async function submitPhoto() {
+
+  const file = document.getElementById('photo').files[0];
+
+  const project = document.getElementById('project').value.trim();
+
+  const staffName = document.getElementById('staffName').value.trim();
+
+  const photoType = document.getElementById('photoType').value;
+
+  const status = document.getElementById('status');
+
+  const button = document.getElementById('submitBtn');
+
+  if (!file || !project || !staffName) {
+    status.textContent = 'Please complete all fields.';
+    return;
+  }
+
+  if (!SCRIPT_URL.includes('/exec')) {
+    status.textContent = 'https://script.google.com/macros/s/AKfycbyz8CJdb_Uc0seyEfCe8xonsOcbrWnGSBm2J3NcWOw01h2Jzda2ReLzzxtyd01oLsOe/exec';
     return;
   }
 
   button.disabled = true;
-  status.textContent = "Getting location...";
 
-  navigator.geolocation.getCurrentPosition(position => {
-    const reader = new FileReader();
+  status.textContent = 'Getting location...';
 
-    reader.onload = () => {
-      const base64 = reader.result.split(",")[1];
+  navigator.geolocation.getCurrentPosition(
 
-      status.textContent = "Submitting photo...";
+    async position => {
 
-      fetch(API_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
+      try {
+
+        status.textContent = 'Preparing photograph...';
+
+        const base64 = await compressPhoto(file);
+
+        const data = {
+          base64: base64,
+          mimeType: 'image/jpeg',
+          fileName: Date.now() + '_' + file.name + '.jpg',
           project: project,
-          staffName: staff,
-          photoType: document.getElementById("photoType").value,
+          staffName: staffName,
+          photoType: photoType,
           latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          fileName: Date.now() + ".jpg",
-          mimeType: file.type,
-          base64: base64
-        })
-      })
-      .then(() => {
-        status.textContent = "Photo submitted successfully.";
-        button.disabled = false;
-      })
-      .catch(() => {
-        status.textContent = "Submission failed. Please try again.";
-        button.disabled = false;
-      });
-    };
+          longitude: position.coords.longitude
+        };
 
-    reader.readAsDataURL(file);
-  }, () => {
-    status.textContent = "Location permission is required.";
-    button.disabled = false;
-  });
+        status.textContent = 'Submitting photograph...';
+
+        await fetch(SCRIPT_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify(data)
+        });
+
+        status.textContent =
+          'Request sent. Please verify your Google Sheet.';
+
+        document.getElementById('photo').value = '';
+
+      } catch (error) {
+
+        status.textContent = 'Upload error: ' + error.message;
+
+      } finally {
+
+        button.disabled = false;
+
+      }
+
+    },
+
+    error => {
+
+      status.textContent =
+        'Location permission required: ' + error.message;
+
+      button.disabled = false;
+
+    },
+
+    {
+      enableHighAccuracy: true,
+      timeout: 20000
+    }
+
+  );
 }
+
 </script>
+
 </body>
 </html>
